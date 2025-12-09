@@ -7,7 +7,7 @@ const EXPO_PUBLIC_BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 const API_URL = `${EXPO_PUBLIC_BACKEND_URL}/api`;
 
 export class SyncService {
-  private static isSync ing = false;
+  private static isSyncing = false;
   private static syncCallbacks: ((status: SyncStatus) => void)[] = [];
 
   static onSyncStatusChange(callback: (status: SyncStatus) => void) {
