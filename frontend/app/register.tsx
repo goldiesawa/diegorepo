@@ -246,6 +246,12 @@ const styles = StyleSheet.create({
     color: '#666',
     marginTop: 8,
   },
+  infoText: {
+    fontSize: 14,
+    color: '#2196F3',
+    marginTop: 8,
+    fontStyle: 'italic',
+  },
   form: {
     marginBottom: 32,
   },
