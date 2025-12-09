@@ -1,6 +1,8 @@
 import * as SQLite from 'expo-sqlite';
+import { Platform } from 'react-native';
 
-const db = SQLite.openDatabaseSync('medsupply.db');
+// For web, we'll use a mock database that doesn't actually persist
+const db = Platform.OS === 'web' ? null : SQLite.openDatabaseSync('medsupply.db');
 
 // Initialize database tables
 export const initDatabase = async () => {
