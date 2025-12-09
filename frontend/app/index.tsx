@@ -53,15 +53,15 @@ export default function LoginScreen() {
   };
 
   const handleLogin = async () => {
-    if (!email || !password) {
-      Alert.alert('Error', 'Please enter email and password');
+    if (!emailOrPhone || !password) {
+      Alert.alert('Error', 'Please enter email/phone and password');
       return;
     }
 
     setLoading(true);
     try {
       const response = await axios.post(`${API_URL}/auth/login`, {
-        email,
+        email_or_phone: emailOrPhone,
         password
       });
 
