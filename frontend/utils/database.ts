@@ -117,6 +117,10 @@ export const initDatabase = async () => {
 export const dbOperations = {
   // Get all deliveries for a driver
   getDeliveriesByDriver: async (driverId: string) => {
+    if (Platform.OS === 'web' || !db) {
+      console.log('Database operations not available on web');
+      return [];
+    }
     try {
       const result = await db.getAllAsync(
         'SELECT * FROM deliveries WHERE driver_id = ? ORDER BY created_at DESC',
