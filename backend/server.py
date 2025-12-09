@@ -112,10 +112,20 @@ class SyncBatch(BaseModel):
 
 @api_router.post("/auth/register")
 async def register_user(user: User):
-    # Check if user exists
-    existing = await db.users.find_one({"email": user.email})
+    # Validate that at least email or phone is provided
+    if not user.email and not user.phone:
+        raise HTTPException(status_code=400, detail="Either email or phone number is required")
+    
+    # Check if user exists by email or phone
+    query = []
+    if user.email:
+        query.append({"email": user.email})
+    if user.phone:
+        query.append({"phone": user.phone})
+    
+    existing = await db.users.find_one({"$or": query})
     if existing:
-        raise HTTPException(status_code=400, detail="User already exists")
+        raise HTTPException(status_code=400, detail="User with this email or phone already exists")
     
     user_dict = user.model_dump(exclude={"id"})
     result = await db.users.insert_one(user_dict)
@@ -124,7 +134,13 @@ async def register_user(user: User):
 
 @api_router.post("/auth/login")
 async def login_user(login: UserLogin):
-    user = await db.users.find_one({"email": login.email, "password": login.password})
+    # Try to find user by email or phone
+    user = await db.users.find_one({
+        "$or": [
+            {"email": login.email_or_phone, "password": login.password},
+            {"phone": login.email_or_phone, "password": login.password}
+        ]
+    })
     if not user:
         raise HTTPException(status_code=401, detail="Invalid credentials")
     return serialize_doc(user)
