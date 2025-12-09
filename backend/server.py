@@ -48,14 +48,14 @@ def serialize_doc(doc):
 class User(BaseModel):
     id: Optional[str] = None
     name: str
-    email: str
-    phone: str
+    email: Optional[str] = None  # Optional - can register with phone only
+    phone: Optional[str] = None  # Optional - can register with email only
     password: str
     role: str  # driver, clinic_officer, admin
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 class UserLogin(BaseModel):
-    email: str
+    email_or_phone: str  # Can be either email or phone number
     password: str
 
 class Clinic(BaseModel):
