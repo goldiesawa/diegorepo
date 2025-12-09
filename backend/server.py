@@ -14,13 +14,23 @@ import base64
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+# MongoDB connection with production-ready configuration
+mongo_url = os.getenv('MONGO_URL', 'mongodb://localhost:27017')
+db_name = os.getenv('DB_NAME', 'test_database')
+
+# Configure MongoDB client with timeout and retry settings for production
+client = AsyncIOMotorClient(
+    mongo_url,
+    serverSelectionTimeoutMS=5000,  # 5 second timeout
+    connectTimeoutMS=10000,  # 10 second connection timeout
+    socketTimeoutMS=10000,  # 10 second socket timeout
+    maxPoolSize=50,
+    minPoolSize=10
+)
+db = client[db_name]
 
 # Create the main app
-app = FastAPI()
+app = FastAPI(title="MedSupply Tracker API", version="1.0.0")
 api_router = APIRouter(prefix="/api")
 
 # Helper function to convert ObjectId to string recursively
