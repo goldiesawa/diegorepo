@@ -111,14 +111,13 @@ export default function LoginScreen() {
 
           <View style={styles.form}>
             <View style={styles.inputContainer}>
-              <Ionicons name="mail-outline" size={24} color="#666" style={styles.inputIcon} />
+              <Ionicons name="person-outline" size={24} color="#666" style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
-                placeholder="Email"
-                value={email}
-                onChangeText={setEmail}
+                placeholder="Email or Phone Number"
+                value={emailOrPhone}
+                onChangeText={setEmailOrPhone}
                 autoCapitalize="none"
-                keyboardType="email-address"
                 placeholderTextColor="#999"
               />
             </View>
