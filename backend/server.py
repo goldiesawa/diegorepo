@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, File, UploadFile
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +6,10 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field
-from typing import List
-import uuid
+from typing import List, Optional, Dict, Any
 from datetime import datetime
-
+from bson import ObjectId
+import base64
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,40 +19,290 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
+# Create the main app
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Helper function to convert ObjectId to string
+def serialize_doc(doc):
+    if doc and '_id' in doc:
+        doc['_id'] = str(doc['_id'])
+    return doc
 
-# Define Models
-class StatusCheck(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
+# ==================== MODELS ====================
+
+class User(BaseModel):
+    id: Optional[str] = None
+    name: str
+    email: str
+    phone: str
+    password: str
+    role: str  # driver, clinic_officer, admin
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+class UserLogin(BaseModel):
+    email: str
+    password: str
+
+class Clinic(BaseModel):
+    id: Optional[str] = None
+    name: str
+    district: str
+    province: str
+    gps_lat: float
+    gps_lng: float
+    contact_person: Optional[str] = None
+    phone: Optional[str] = None
+
+class Delivery(BaseModel):
+    id: Optional[str] = None
+    delivery_code: str
+    supply_list: List[Dict[str, Any]]
+    driver_id: str
+    driver_name: Optional[str] = None
+    clinic_id: str
+    clinic_name: Optional[str] = None
+    status: str = "pending"  # pending, in_progress, arrived, delivered, signed_off
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    expected_delivery_date: Optional[str] = None
+
+class DeliveryLog(BaseModel):
+    id: Optional[str] = None
+    delivery_id: str
+    type: str  # start, photo, checkpoint, arrived, delivered
+    gps_lat: Optional[float] = None
+    gps_lng: Optional[float] = None
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    photo_base64: Optional[str] = None
+    note: Optional[str] = None
+    exif_data: Optional[Dict[str, Any]] = None
+
+class SignOff(BaseModel):
+    id: Optional[str] = None
+    delivery_id: str
+    officer_name: str
+    officer_position: str
+    signature_base64: str
+    gps_lat: Optional[float] = None
+    gps_lng: Optional[float] = None
+    remarks: Optional[str] = None
     timestamp: datetime = Field(default_factory=datetime.utcnow)
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class SyncBatch(BaseModel):
+    delivery_logs: List[DeliveryLog] = []
+    sign_offs: List[SignOff] = []
+    status_updates: List[Dict[str, Any]] = []
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+# ==================== USER ROUTES ====================
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
+@api_router.post("/auth/register")
+async def register_user(user: User):
+    # Check if user exists
+    existing = await db.users.find_one({"email": user.email})
+    if existing:
+        raise HTTPException(status_code=400, detail="User already exists")
+    
+    user_dict = user.model_dump(exclude={"id"})
+    result = await db.users.insert_one(user_dict)
+    user_dict["_id"] = str(result.inserted_id)
+    return serialize_doc(user_dict)
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+@api_router.post("/auth/login")
+async def login_user(login: UserLogin):
+    user = await db.users.find_one({"email": login.email, "password": login.password})
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    return serialize_doc(user)
 
-# Include the router in the main app
+@api_router.get("/users/{user_id}")
+async def get_user(user_id: str):
+    user = await db.users.find_one({"_id": ObjectId(user_id)})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return serialize_doc(user)
+
+# ==================== CLINIC ROUTES ====================
+
+@api_router.post("/clinics")
+async def create_clinic(clinic: Clinic):
+    clinic_dict = clinic.model_dump(exclude={"id"})
+    result = await db.clinics.insert_one(clinic_dict)
+    clinic_dict["_id"] = str(result.inserted_id)
+    return serialize_doc(clinic_dict)
+
+@api_router.get("/clinics")
+async def get_clinics():
+    clinics = await db.clinics.find().to_list(1000)
+    return [serialize_doc(clinic) for clinic in clinics]
+
+@api_router.get("/clinics/{clinic_id}")
+async def get_clinic(clinic_id: str):
+    clinic = await db.clinics.find_one({"_id": ObjectId(clinic_id)})
+    if not clinic:
+        raise HTTPException(status_code=404, detail="Clinic not found")
+    return serialize_doc(clinic)
+
+# ==================== DELIVERY ROUTES ====================
+
+@api_router.post("/deliveries")
+async def create_delivery(delivery: Delivery):
+    delivery_dict = delivery.model_dump(exclude={"id"})
+    result = await db.deliveries.insert_one(delivery_dict)
+    delivery_dict["_id"] = str(result.inserted_id)
+    return serialize_doc(delivery_dict)
+
+@api_router.get("/deliveries")
+async def get_deliveries(driver_id: Optional[str] = None, status: Optional[str] = None):
+    query = {}
+    if driver_id:
+        query["driver_id"] = driver_id
+    if status:
+        query["status"] = status
+    
+    deliveries = await db.deliveries.find(query).to_list(1000)
+    return [serialize_doc(delivery) for delivery in deliveries]
+
+@api_router.get("/deliveries/{delivery_id}")
+async def get_delivery(delivery_id: str):
+    delivery = await db.deliveries.find_one({"_id": ObjectId(delivery_id)})
+    if not delivery:
+        raise HTTPException(status_code=404, detail="Delivery not found")
+    return serialize_doc(delivery)
+
+@api_router.put("/deliveries/{delivery_id}")
+async def update_delivery(delivery_id: str, delivery: Delivery):
+    delivery_dict = delivery.model_dump(exclude={"id"})
+    delivery_dict["updated_at"] = datetime.utcnow()
+    result = await db.deliveries.update_one(
+        {"_id": ObjectId(delivery_id)},
+        {"$set": delivery_dict}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Delivery not found")
+    return {"success": True}
+
+@api_router.patch("/deliveries/{delivery_id}/status")
+async def update_delivery_status(delivery_id: str, status: Dict[str, str]):
+    result = await db.deliveries.update_one(
+        {"_id": ObjectId(delivery_id)},
+        {"$set": {"status": status["status"], "updated_at": datetime.utcnow()}}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Delivery not found")
+    return {"success": True}
+
+# ==================== DELIVERY LOG ROUTES ====================
+
+@api_router.post("/delivery-logs")
+async def create_delivery_log(log: DeliveryLog):
+    log_dict = log.model_dump(exclude={"id"})
+    result = await db.delivery_logs.insert_one(log_dict)
+    log_dict["_id"] = str(result.inserted_id)
+    return serialize_doc(log_dict)
+
+@api_router.get("/delivery-logs/{delivery_id}")
+async def get_delivery_logs(delivery_id: str):
+    logs = await db.delivery_logs.find({"delivery_id": delivery_id}).sort("timestamp", 1).to_list(1000)
+    return [serialize_doc(log) for log in logs]
+
+# ==================== SIGN-OFF ROUTES ====================
+
+@api_router.post("/sign-offs")
+async def create_sign_off(sign_off: SignOff):
+    sign_off_dict = sign_off.model_dump(exclude={"id"})
+    result = await db.sign_offs.insert_one(sign_off_dict)
+    
+    # Update delivery status to signed_off
+    await db.deliveries.update_one(
+        {"_id": ObjectId(sign_off.delivery_id)},
+        {"$set": {"status": "signed_off", "updated_at": datetime.utcnow()}}
+    )
+    
+    sign_off_dict["_id"] = str(result.inserted_id)
+    return serialize_doc(sign_off_dict)
+
+@api_router.get("/sign-offs/{delivery_id}")
+async def get_sign_off(delivery_id: str):
+    sign_off = await db.sign_offs.find_one({"delivery_id": delivery_id})
+    if not sign_off:
+        raise HTTPException(status_code=404, detail="Sign-off not found")
+    return serialize_doc(sign_off)
+
+# ==================== SYNC ROUTES ====================
+
+@api_router.post("/sync")
+async def sync_offline_data(batch: SyncBatch):
+    results = {
+        "delivery_logs": [],
+        "sign_offs": [],
+        "status_updates": []
+    }
+    
+    # Sync delivery logs
+    for log in batch.delivery_logs:
+        log_dict = log.model_dump(exclude={"id"})
+        result = await db.delivery_logs.insert_one(log_dict)
+        results["delivery_logs"].append(str(result.inserted_id))
+    
+    # Sync sign-offs
+    for sign_off in batch.sign_offs:
+        sign_off_dict = sign_off.model_dump(exclude={"id"})
+        result = await db.sign_offs.insert_one(sign_off_dict)
+        
+        # Update delivery status
+        await db.deliveries.update_one(
+            {"_id": ObjectId(sign_off.delivery_id)},
+            {"$set": {"status": "signed_off", "updated_at": datetime.utcnow()}}
+        )
+        results["sign_offs"].append(str(result.inserted_id))
+    
+    # Sync status updates
+    for update in batch.status_updates:
+        await db.deliveries.update_one(
+            {"_id": ObjectId(update["delivery_id"])},
+            {"$set": {"status": update["status"], "updated_at": datetime.utcnow()}}
+        )
+        results["status_updates"].append(update["delivery_id"])
+    
+    return {"success": True, "results": results}
+
+# ==================== ADMIN DASHBOARD ROUTES ====================
+
+@api_router.get("/admin/dashboard")
+async def get_dashboard_data():
+    total_deliveries = await db.deliveries.count_documents({})
+    pending_deliveries = await db.deliveries.count_documents({"status": "pending"})
+    in_progress = await db.deliveries.count_documents({"status": "in_progress"})
+    completed = await db.deliveries.count_documents({"status": "signed_off"})
+    
+    return {
+        "total_deliveries": total_deliveries,
+        "pending_deliveries": pending_deliveries,
+        "in_progress": in_progress,
+        "completed": completed
+    }
+
+@api_router.get("/admin/deliveries-with-logs")
+async def get_deliveries_with_logs():
+    deliveries = await db.deliveries.find().to_list(1000)
+    result = []
+    
+    for delivery in deliveries:
+        delivery_data = serialize_doc(delivery)
+        logs = await db.delivery_logs.find({"delivery_id": str(delivery["_id"])}).to_list(1000)
+        delivery_data["logs"] = [serialize_doc(log) for log in logs]
+        
+        # Get sign-off if exists
+        sign_off = await db.sign_offs.find_one({"delivery_id": str(delivery["_id"])})
+        if sign_off:
+            delivery_data["sign_off"] = serialize_doc(sign_off)
+        
+        result.append(delivery_data)
+    
+    return result
+
+# Include the router
 app.include_router(api_router)
 
 app.add_middleware(
@@ -63,7 +313,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
