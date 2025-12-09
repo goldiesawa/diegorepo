@@ -102,6 +102,7 @@ export default function RegisterScreen() {
           <View style={styles.header}>
             <Text style={styles.title}>Create Account</Text>
             <Text style={styles.subtitle}>Register to start tracking deliveries</Text>
+            <Text style={styles.infoText}>Provide either email or phone number (or both)</Text>
           </View>
 
           <View style={styles.form}>
@@ -109,7 +110,7 @@ export default function RegisterScreen() {
               <Ionicons name="person-outline" size={24} color="#666" style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
-                placeholder="Full Name"
+                placeholder="Full Name *"
                 value={name}
                 onChangeText={setName}
                 placeholderTextColor="#999"
@@ -120,7 +121,7 @@ export default function RegisterScreen() {
               <Ionicons name="mail-outline" size={24} color="#666" style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
-                placeholder="Email"
+                placeholder="Email (optional)"
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
@@ -133,7 +134,7 @@ export default function RegisterScreen() {
               <Ionicons name="call-outline" size={24} color="#666" style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
-                placeholder="Phone Number"
+                placeholder="Phone Number (optional)"
                 value={phone}
                 onChangeText={setPhone}
                 keyboardType="phone-pad"
