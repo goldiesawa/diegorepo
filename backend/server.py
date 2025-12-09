@@ -285,22 +285,43 @@ async def get_dashboard_data():
 
 @api_router.get("/admin/deliveries-with-logs")
 async def get_deliveries_with_logs():
-    deliveries = await db.deliveries.find().to_list(1000)
-    result = []
+    # Use aggregation pipeline to avoid N+1 query problem
+    pipeline = [
+        {
+            "$lookup": {
+                "from": "delivery_logs",
+                "let": {"delivery_id": {"$toString": "$_id"}},
+                "pipeline": [
+                    {"$match": {"$expr": {"$eq": ["$delivery_id", "$$delivery_id"]}}}
+                ],
+                "as": "logs"
+            }
+        },
+        {
+            "$lookup": {
+                "from": "sign_offs",
+                "let": {"delivery_id": {"$toString": "$_id"}},
+                "pipeline": [
+                    {"$match": {"$expr": {"$eq": ["$delivery_id", "$$delivery_id"]}}}
+                ],
+                "as": "sign_off_array"
+            }
+        },
+        {
+            "$addFields": {
+                "sign_off": {"$arrayElemAt": ["$sign_off_array", 0]}
+            }
+        },
+        {
+            "$project": {
+                "sign_off_array": 0
+            }
+        },
+        {"$limit": 1000}
+    ]
     
-    for delivery in deliveries:
-        delivery_data = serialize_doc(delivery)
-        logs = await db.delivery_logs.find({"delivery_id": str(delivery["_id"])}).to_list(1000)
-        delivery_data["logs"] = [serialize_doc(log) for log in logs]
-        
-        # Get sign-off if exists
-        sign_off = await db.sign_offs.find_one({"delivery_id": str(delivery["_id"])})
-        if sign_off:
-            delivery_data["sign_off"] = serialize_doc(sign_off)
-        
-        result.append(delivery_data)
-    
-    return result
+    deliveries = await db.deliveries.aggregate(pipeline).to_list(1000)
+    return [serialize_doc(delivery) for delivery in deliveries]
 
 # Include the router
 app.include_router(api_router)
