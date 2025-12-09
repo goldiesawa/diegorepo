@@ -23,10 +23,24 @@ db = client[os.environ['DB_NAME']]
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
-# Helper function to convert ObjectId to string
+# Helper function to convert ObjectId to string recursively
 def serialize_doc(doc):
-    if doc and '_id' in doc:
-        doc['_id'] = str(doc['_id'])
+    if doc is None:
+        return None
+    if isinstance(doc, list):
+        return [serialize_doc(item) for item in doc]
+    if isinstance(doc, dict):
+        result = {}
+        for key, value in doc.items():
+            if key == '_id' and value is not None:
+                result[key] = str(value)
+            elif isinstance(value, (dict, list)):
+                result[key] = serialize_doc(value)
+            elif hasattr(value, '__dict__'):  # Handle ObjectId and similar objects
+                result[key] = str(value)
+            else:
+                result[key] = value
+        return result
     return doc
 
 # ==================== MODELS ====================
