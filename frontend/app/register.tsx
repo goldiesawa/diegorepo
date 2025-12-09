@@ -37,8 +37,13 @@ export default function RegisterScreen() {
   const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
-    if (!name || !email || !phone || !password) {
-      Alert.alert('Error', 'Please fill all fields');
+    if (!name || !password) {
+      Alert.alert('Error', 'Name and password are required');
+      return;
+    }
+
+    if (!email && !phone) {
+      Alert.alert('Error', 'Please provide either email or phone number');
       return;
     }
 
@@ -51,8 +56,8 @@ export default function RegisterScreen() {
     try {
       const response = await axios.post(`${API_URL}/auth/register`, {
         name,
-        email,
-        phone,
+        email: email || null,
+        phone: phone || null,
         password,
         role: selectedRole
       });
