@@ -33,6 +33,26 @@
           "resizeMode": "contain",
           "backgroundColor": "#000"
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow MedSupply Tracker to use your location for GPS tracking during deliveries."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow MedSupply Tracker to access your camera to take delivery photos."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow MedSupply Tracker to access your photos.",
+          "savePhotosPermission": "Allow MedSupply Tracker to save delivery photos.",
+          "isAccessMediaLocationEnabled": true
+        }
       ]
     ],
     "experiments": {
