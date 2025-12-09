@@ -390,6 +390,36 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+@app.on_event("startup")
+async def startup_db_client():
+    """Verify MongoDB connection on startup"""
+    try:
+        # Test the connection
+        await client.admin.command('ping')
+        logger.info(f"Successfully connected to MongoDB at {mongo_url}")
+        logger.info(f"Using database: {db_name}")
+    except Exception as e:
+        logger.error(f"Failed to connect to MongoDB: {e}")
+        logger.warning("Application started but MongoDB connection failed. Will retry on first request.")
+
 @app.on_event("shutdown")
 async def shutdown_db_client():
+    """Close MongoDB connection on shutdown"""
     client.close()
+    logger.info("MongoDB connection closed")
+
+# Health check endpoint
+@app.get("/health")
+async def health_check():
+    """Health check endpoint for Kubernetes probes"""
+    try:
+        # Ping MongoDB to verify connection
+        await client.admin.command('ping')
+        return {
+            "status": "healthy",
+            "database": "connected",
+            "timestamp": datetime.utcnow().isoformat()
+        }
+    except Exception as e:
+        logger.error(f"Health check failed: {e}")
+        raise HTTPException(status_code=503, detail=f"Database connection failed: {str(e)}")
