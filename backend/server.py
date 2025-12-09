@@ -321,7 +321,17 @@ async def get_deliveries_with_logs():
     ]
     
     deliveries = await db.deliveries.aggregate(pipeline).to_list(1000)
-    return [serialize_doc(delivery) for delivery in deliveries]
+    result = []
+    for delivery in deliveries:
+        delivery_data = serialize_doc(delivery)
+        # Serialize nested logs
+        if "logs" in delivery_data:
+            delivery_data["logs"] = [serialize_doc(log) for log in delivery_data["logs"]]
+        # Serialize sign_off if exists
+        if "sign_off" in delivery_data and delivery_data["sign_off"]:
+            delivery_data["sign_off"] = serialize_doc(delivery_data["sign_off"])
+        result.append(delivery_data)
+    return result
 
 # Include the router
 app.include_router(api_router)
