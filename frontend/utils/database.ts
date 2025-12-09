@@ -1,11 +1,21 @@
-import * as SQLite from 'expo-sqlite';
 import { Platform } from 'react-native';
 
-// For web, we'll use a mock database that doesn't actually persist
-const db = Platform.OS === 'web' ? null : SQLite.openDatabaseSync('medsupply.db');
+// Conditionally import SQLite only on mobile
+let SQLite: any = null;
+let db: any = null;
+
+if (Platform.OS !== 'web') {
+  SQLite = require('expo-sqlite');
+  db = SQLite.openDatabaseSync('medsupply.db');
+}
 
 // Initialize database tables
 export const initDatabase = async () => {
+  if (Platform.OS === 'web') {
+    console.log('Database initialization skipped on web');
+    return;
+  }
+  
   try {
     // Users table
     await db.execAsync(`
