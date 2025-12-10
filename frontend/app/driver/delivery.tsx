@@ -87,11 +87,13 @@ export default function DeliveryDetail() {
 
     setLoading(true);
     try {
-      // Update delivery status
-      await dbOperations.updateDeliveryStatus(deliveryId as string, 'in_progress');
+      // Update delivery status via API
+      await axios.patch(`${API_URL}/deliveries/${deliveryId}/status`, {
+        status: 'in_progress'
+      });
 
-      // Log journey start
-      await dbOperations.saveDeliveryLog({
+      // Log journey start via API
+      await axios.post(`${API_URL}/delivery-logs`, {
         delivery_id: deliveryId,
         type: 'start',
         gps_lat: location.coords.latitude,
@@ -102,7 +104,6 @@ export default function DeliveryDetail() {
 
       Alert.alert('Success', 'Journey started! GPS location recorded.');
       await loadDeliveryData();
-      await SyncService.syncData();
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to start journey');
     } finally {
