@@ -150,8 +150,8 @@ export default function DeliveryDetail() {
 
         setLoading(true);
 
-        // Save photo log with base64 data
-        await dbOperations.saveDeliveryLog({
+        // Save photo log with base64 data via API
+        await axios.post(`${API_URL}/delivery-logs`, {
           delivery_id: deliveryId,
           type: 'photo',
           gps_lat: gpsLat,
@@ -164,7 +164,6 @@ export default function DeliveryDetail() {
 
         Alert.alert('Success', 'Photo captured with GPS metadata!');
         await loadDeliveryData();
-        await SyncService.syncData();
       }
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to capture photo');
