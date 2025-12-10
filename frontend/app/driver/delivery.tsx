@@ -53,14 +53,25 @@ export default function DeliveryDetail() {
 
   const loadDeliveryData = async () => {
     try {
-      const allDeliveries = await dbOperations.getDeliveriesByDriver('');
-      const foundDelivery = allDeliveries.find((d: any) => d.id === deliveryId);
-      setDelivery(foundDelivery);
+      // Try to load from API first (works on web)
+      const response = await axios.get(`${API_URL}/deliveries/${deliveryId}`);
+      setDelivery(response.data);
 
-      const deliveryLogs = await dbOperations.getDeliveryLogs(deliveryId as string);
-      setLogs(deliveryLogs);
+      const logsResponse = await axios.get(`${API_URL}/delivery-logs/${deliveryId}`);
+      setLogs(logsResponse.data);
     } catch (error) {
       console.error('Load delivery error:', error);
+      // Fallback to local database if API fails
+      try {
+        const allDeliveries = await dbOperations.getDeliveriesByDriver('');
+        const foundDelivery = allDeliveries.find((d: any) => d.id === deliveryId);
+        setDelivery(foundDelivery);
+
+        const deliveryLogs = await dbOperations.getDeliveryLogs(deliveryId as string);
+        setLogs(deliveryLogs);
+      } catch (dbError) {
+        console.error('Both API and database failed:', dbError);
+      }
     }
   };
 
