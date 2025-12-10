@@ -185,7 +185,7 @@ export default function DeliveryDetail() {
 
     setLoading(true);
     try {
-      await dbOperations.saveDeliveryLog({
+      await axios.post(`${API_URL}/delivery-logs`, {
         delivery_id: deliveryId,
         type: 'checkpoint',
         gps_lat: location.coords.latitude,
@@ -198,7 +198,6 @@ export default function DeliveryDetail() {
       setCurrentNote('');
       Alert.alert('Success', 'Note added!');
       await loadDeliveryData();
-      await SyncService.syncData();
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to add note');
     } finally {
