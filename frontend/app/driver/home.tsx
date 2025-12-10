@@ -14,11 +14,11 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { dbOperations } from '../../utils/database';
 import { SyncService } from '../../services/syncService';
+import SyncIndicator from '../../components/SyncIndicator';
 import axios from 'axios';
 
 const EXPO_PUBLIC_BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 const API_URL = `${EXPO_PUBLIC_BACKEND_URL}/api`;
-import SyncIndicator from '../../components/SyncIndicator';
 
 export default function DriverHome() {
   const router = useRouter();
