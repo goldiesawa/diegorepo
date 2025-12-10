@@ -41,18 +41,29 @@ export default function DriverHome() {
 
   const loadDeliveries = async (driverId: string) => {
     try {
-      // Load from local database
-      const localDeliveries = await dbOperations.getDeliveriesByDriver(driverId);
-      setDeliveries(localDeliveries);
-
-      // Try to sync with server
-      await SyncService.downloadDeliveries(driverId);
+      // Try to load from backend API directly (works on web and mobile)
+      const response = await axios.get(`${API_URL}/deliveries`, {
+        params: { driver_id: driverId }
+      });
+      setDeliveries(response.data);
       
-      // Reload from local database after sync
-      const updatedDeliveries = await dbOperations.getDeliveriesByDriver(driverId);
-      setDeliveries(updatedDeliveries);
+      // Also save to local database if available (mobile only)
+      try {
+        for (const delivery of response.data) {
+          await dbOperations.saveDelivery({ ...delivery, synced: 1 });
+        }
+      } catch (dbError) {
+        console.log('Local database not available (web mode), using API only');
+      }
     } catch (error) {
       console.error('Load deliveries error:', error);
+      // Fallback to local database if API fails
+      try {
+        const localDeliveries = await dbOperations.getDeliveriesByDriver(driverId);
+        setDeliveries(localDeliveries);
+      } catch (dbError) {
+        console.error('Both API and local database failed:', dbError);
+      }
     }
   };
 
