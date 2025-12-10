@@ -20,6 +20,10 @@ import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import { dbOperations } from '../../utils/database';
 import { SyncService } from '../../services/syncService';
+import axios from 'axios';
+
+const EXPO_PUBLIC_BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+const API_URL = `${EXPO_PUBLIC_BACKEND_URL}/api`;
 
 export default function DeliveryDetail() {
   const router = useRouter();
