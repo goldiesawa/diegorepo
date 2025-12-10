@@ -213,9 +213,11 @@ export default function DeliveryDetail() {
 
     setLoading(true);
     try {
-      await dbOperations.updateDeliveryStatus(deliveryId as string, 'arrived');
+      await axios.patch(`${API_URL}/deliveries/${deliveryId}/status`, {
+        status: 'arrived'
+      });
 
-      await dbOperations.saveDeliveryLog({
+      await axios.post(`${API_URL}/delivery-logs`, {
         delivery_id: deliveryId,
         type: 'arrived',
         gps_lat: location.coords.latitude,
@@ -226,7 +228,6 @@ export default function DeliveryDetail() {
 
       Alert.alert('Success', 'Arrival recorded!');
       await loadDeliveryData();
-      await SyncService.syncData();
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to mark arrival');
     } finally {
